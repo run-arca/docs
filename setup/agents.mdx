@@ -1,0 +1,93 @@
+---
+title: "Add Agents"
+description: "Create an Agent and install its Linear app."
+---
+
+An Agent is a named worker that people in your Organization delegate issues to. Each Agent has its own Linear OAuth application, so it gets its own name, avatar, and @handle in Linear.
+
+<Info>
+  Add at least one Repository first with `sudo arca repo add`. An Agent with no Repositories can't work on code.
+</Info>
+
+## Create an Agent
+
+```bash
+sudo arca agent add
+```
+
+<Steps>
+  <Step title="Name">
+    The name people will @mention, such as `Arnold`. Arca derives the Agent's id from it: `Arnold B.` becomes `arnold-b`.
+  </Step>
+  <Step title="Instructions (optional)">
+    Text added to the Agent's prompt, under "Instructions from your Owner". Leave it empty for none.
+  </Step>
+  <Step title="Claude model">
+    | Choice | When to use it |
+    | --- | --- |
+    | `sonnet` (default) | Fast, for everyday coding |
+    | `opus` | More capable, costs more |
+    | `haiku` | Cheapest |
+    | another model id | Enter any Claude model id |
+  </Step>
+  <Step title="Repositories">
+    Pick the Repositories this Agent may work on. All are selected by default, and you must keep at least one.
+  </Step>
+</Steps>
+
+## Create the Linear app
+
+Linear has no API for creating OAuth applications, so you create it by hand. Arca prints the exact values to use.
+
+<Steps>
+  <Step title="Open the form">
+    In Linear, go to **Settings › API › OAuth applications** and click **New**. You must be a workspace admin.
+  </Step>
+  <Step title="Fill it in">
+    | Field | Value |
+    | --- | --- |
+    | Application name | The Agent's name |
+    | Callback URL | `https://<your-domain>/oauth/callback` |
+    | Webhooks | On |
+    | Webhook URL | `https://<your-domain>/webhooks/linear/<agent-id>` |
+    | Webhook events | **Agent session events** and **Issues** |
+
+    Arca needs Issues events to clean up a Workspace when its issue is closed.
+  </Step>
+  <Step title="Paste the credentials">
+    Back in the terminal, paste the app's **Client ID**, **Client secret**, and **Webhook signing secret**. The two secrets are hidden as you type.
+  </Step>
+</Steps>
+
+<Note>
+  You don't set scopes in Linear's form. Arca requests them when you install the app: `read`, `write`, `app:assignable` (people can delegate issues to the Agent), and `app:mentionable` (people can @mention it). It also installs the app with `actor=app`, which makes the Agent its own user in Linear.
+</Note>
+
+## Install the app
+
+Arca prints an install address on `linear.app`.
+
+1. Open it in a browser as a workspace admin and approve.
+2. Linear redirects you to `https://<your-domain>/oauth/callback`, which shows a code.
+3. Paste the code into the terminal. You can also paste the whole address you landed on.
+
+Arca exchanges the code for tokens, restarts, and prints `<name> is ready`. Delegate an issue to the Agent in Linear, or @mention it in a comment.
+
+## If the install doesn't finish
+
+If Linear rejects the code, the Agent is still saved, but not installed. Arca prints:
+
+```text
+<name> is saved, but not installed in Linear
+Finish with: sudo arca agent install <id>
+```
+
+Run that command to get a new install address. Codes expire, so open the address again rather than reusing an old code.
+
+Run `sudo arca agent install <id>` again if Linear access is ever revoked or stops working. `sudo arca agent list` shows `not installed in Linear` next to any Agent without working access.
+
+## Change an Agent
+
+Run `sudo arca agent add` with the same name. Arca asks whether to set it up again, and starts each question from the current value.
+
+To change which Agents may work on a Repository, see [Add Repositories](/setup/repositories).

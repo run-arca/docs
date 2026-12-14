@@ -1,0 +1,137 @@
+---
+title: "CLI"
+description: "Every arca command, what it asks, and what it changes."
+---
+
+```text
+arca setup          set Arca up, or change a setting
+arca repo add       add a Repository Agents may work on
+arca repo list      show the Repositories
+arca repo remove    remove a Repository
+arca agent add      create an Agent and install it in Linear
+arca agent list     show the Agents
+arca agent install  install an Agent's Linear app again
+arca build-base     build the arca-base container image
+arca version        print the version
+```
+
+## How to run it
+
+Run every command with `sudo`. Each command switches to the `arca` user as soon as it has checked what it needs. `arca setup` needs root because it writes Caddy's configuration.
+
+Commands take only positional arguments. Commands that ask questions need an interactive terminal.
+
+Every command except `setup`, `build-base`, `version`, and `help` needs Arca set up first. Otherwise it prints `Arca isn't set up yet.`
+
+| Exit code | Meaning |
+| --- | --- |
+| `0` | Success |
+| `1` | Failure |
+| `130` | Cancelled with **Ctrl+C** or **Esc**. Nothing was changed. |
+
+Set `NO_COLOR` to turn off colors. Set `ARCA_CONFIG` to use a config file other than `/home/arca/arca-data/config.json`.
+
+## `arca setup`
+
+```bash
+sudo arca setup
+```
+
+Sets Arca up, or changes a setting. Interactive.
+
+| Question | Default | Rules |
+| --- | --- | --- |
+| Domain | Current domain, or the machine's hostname | A bare domain, without `https://`. It must already point at this machine. |
+| Claude credential | **API key**, or **keep the current one** | Choose **API key** or **subscription token**, then paste it. It must start with `sk-ant-`. |
+| GitHub fine-grained token | The current token | Required the first time. **Enter** keeps the current one. |
+| Parallel Sessions | `2`, or the current value | A whole number, 1 or more. How many Runs work at once. |
+
+Then it writes `/etc/caddy/Caddyfile`, saves the config, restarts Arca, and waits up to 90 seconds for HTTPS to answer. See [Install](/setup/install#run-setup).
+
+## `arca repo add`
+
+```bash
+sudo arca repo add
+```
+
+Adds a Repository. Interactive.
+
+| Question | Default | Rules |
+| --- | --- | --- |
+| GitHub repository | — | `owner/name`. Must not already be a Repository. |
+| Linear label | Repository name, lowercase | Must not be used by another Repository. |
+| Env file | Empty | An absolute path, or empty. |
+| Agents that may work on it | All Agents | Asked only if Agents exist. |
+
+The Repository's id is the repository name as a slug, with `-2`, `-3`, and so on added if it's taken. Restarts Arca.
+
+## `arca repo list`
+
+```bash
+sudo arca repo list
+```
+
+Lists Repositories, one per line: `<owner/name>  <id> · label <label> · <Agents>`. `arca repo` alone does the same.
+
+## `arca repo remove`
+
+```bash
+sudo arca repo remove [id]
+```
+
+Removes a Repository and takes it away from every Agent. Without an id, it asks you to choose. It asks you to confirm, with **no** as the default. Its Workspaces stay on disk. Restarts Arca.
+
+## `arca agent add`
+
+```bash
+sudo arca agent add
+```
+
+Creates an Agent and installs it in Linear. Interactive.
+
+| Question | Default | Rules |
+| --- | --- | --- |
+| Agent name | — | Must contain a letter or digit. The id is its slug. If the id exists, Arca asks whether to set it up again. |
+| Instructions | Empty, or current | Added to the Agent's prompt. |
+| Claude model | `sonnet`, or current | `sonnet`, `opus`, `haiku`, or another model id. |
+| Repositories it may work on | All, or current | At least one. Skipped if there are none. |
+| Client ID | — | From the Linear app. |
+| Client secret | — | From the Linear app. Hidden. |
+| Webhook signing secret | — | From the Linear app. Hidden. |
+| Code | — | The code from the install page, or the whole address you landed on. |
+
+Arca prints the values for the Linear app and the install address between these questions. See [Add Agents](/setup/agents). Restarts Arca.
+
+If Linear rejects the code, the Agent stays saved and the command exits with `1`. Finish with `arca agent install <id>`.
+
+## `arca agent list`
+
+```bash
+sudo arca agent list
+```
+
+Lists Agents, one per line: `<name>  <id> · <role> · <model> · <Repositories>`. Agents without working Linear access are marked `not installed in Linear`. `arca agent` alone does the same.
+
+## `arca agent install`
+
+```bash
+sudo arca agent install [id]
+```
+
+Installs an Agent's Linear app again, after an unfinished install or revoked access. Without an id, it asks you to choose. Runs the same install step as `arca agent add`. Doesn't restart Arca.
+
+## `arca build-base`
+
+```bash
+sudo arca build-base
+```
+
+Builds the `arca-base` container image for the bundled Claude Code version. The installer runs it. Run it yourself after an upgrade that changes the Claude Agent SDK. Run it with `sudo`, so the image belongs to the `arca` user.
+
+## `arca version`
+
+```bash
+arca version
+```
+
+Prints the version. `arca --version` and `arca -v` do the same.

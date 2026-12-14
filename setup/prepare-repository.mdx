@@ -1,0 +1,90 @@
+---
+title: "Prepare a Repository"
+description: "Add a .arca folder so Agents can build, test, and run your code."
+---
+
+Agents work in a container. The base image has Git, the GitHub CLI, and Claude Code, but no language runtimes. To let an Agent install dependencies and run your tests, add a `.arca/` folder to the root of your Repository and commit it.
+
+```text
+.arca/
+├── Containerfile   # tools: language runtimes, system packages
+├── setup.sh        # once per Workspace: install dependencies, prepare databases
+├── start.sh        # every Run: start background services
+└── teardown.sh     # when the Workspace is removed: clean up outside resources
+```
+
+Every file is optional. Without a `.arca/` folder, the Agent gets the base image and can still read and change code.
+
+## Start from a starter
+
+Arca ships two starters on the server, in `/opt/arca/current/starters/`:
+
+| Starter | Includes |
+| --- | --- |
+| `node` | Node.js 22 with Corepack. Installs dependencies with pnpm, Yarn, or npm depending on your lockfile. |
+| `rails` | Ruby 3.3 built with ruby-build, Node.js 22, and PostgreSQL. Runs `bundle install` and `bin/rails db:prepare` for the test environment, and starts Postgres on every Run. |
+
+Copy the one closest to your app into your Repository, adjust the versions, and commit:
+
+```bash
+scp -r your-server:/opt/arca/current/starters/node/.arca .
+git add .arca && git commit -m "Add Arca tooling"
+```
+
+<Warning>
+  The starters haven't been run against a real app yet. Expect to adjust them.
+</Warning>
+
+## Write the Containerfile
+
+The Containerfile adds tools on top of Arca's base image. Start it like this:
+
+```dockerfile .arca/Containerfile
+ARG ARCA_BASE
+FROM ${ARCA_BASE}
+USER root
+
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends curl build-essential \
+  && rm -rf /var/lib/apt/lists/*
+```
+
+- Arca passes the base image in `ARCA_BASE`. Always build `FROM ${ARCA_BASE}`.
+- The build context is the `.arca/` folder only. You can't `COPY` files from the rest of the Repository, such as `.nvmrc` or `package.json`.
+- Arca rebuilds the image only when the Containerfile changes or the base image is upgraded.
+
+## Write the scripts
+
+Arca runs each script with `bash`, as root inside the container, from the Repository's root. They need no shebang or executable bit.
+
+```bash .arca/setup.sh
+set -euo pipefail
+
+if [ -f pnpm-lock.yaml ]; then
+  pnpm install --frozen-lockfile
+else
+  npm ci
+fi
+```
+
+```bash .arca/start.sh
+set -euo pipefail
+
+setsid nohup redis-server --bind 127.0.0.1 >/tmp/redis.log 2>&1 </dev/null &
+for _ in $(seq 1 30); do redis-cli ping >/dev/null 2>&1 && break; sleep 1; done
+```
+
+Keep in mind:
+
+- **`setup.sh` must be safe to run twice.** It runs again if it failed or timed out, and whenever the container is recreated.
+- **Start services detached** in `start.sh`, with `setsid nohup … </dev/null &`. The container stops between Runs, so services don't survive and must start again each Run.
+- **Use `teardown.sh` only for things outside the container**, such as a preview deployment. Arca deletes the container anyway.
+- If `setup.sh` or `start.sh` fails, the Agent posts the end of its output in Linear and continues anyway.
+
+See [Repository tooling](/reference/repository-tooling) for timeouts, environment variables, and when each file runs.
+
+## Pass secrets and settings
+
+If your tests need environment variables, put them in a file on the server and set it as the Repository's env file when you run `sudo arca repo add`. Arca passes its variables to the container.
+
+Don't put production secrets in it. The Agent can read anything in its container.

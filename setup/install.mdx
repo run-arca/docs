@@ -1,0 +1,100 @@
+---
+title: "Install"
+description: "Install Arca on your server and run first-time setup."
+---
+
+## Run the installer
+
+On the server, run:
+
+```bash
+curl -fsSL https://github.com/run-arca/arca/releases/latest/download/install.sh | sudo sh
+```
+
+The installer must run as root. It checks that the server runs Ubuntu 24.04 LTS or newer on x86_64 or arm64, and stops if not.
+
+Before installing, it reminds you that the server shouldn't hold production secrets. See [Requirements](/setup/requirements#server).
+
+### What it installs
+
+| What | Where |
+| --- | --- |
+| System packages | `git`, `gh`, `caddy`, `podman` and its rootless helpers, through `apt` |
+| Node.js | `/opt/arca/node`, downloaded from nodejs.org and checked against its SHA-256 sum |
+| Arca release | `/opt/arca/releases/<version>/`, with `/opt/arca/current` pointing at it |
+| `arca` command | `/usr/local/bin/arca` |
+| `arca` user | A regular user with lingering enabled, so its services run without a login |
+| Data folder | `/home/arca/arca-data`, readable only by `arca` |
+| Service | A systemd user unit, `arca.service`, owned by the `arca` user |
+| Base image | The `arca-base` container image, built with `arca build-base` |
+
+The installer enables the service but doesn't start it. It ends with `next: sudo arca setup`.
+
+### Installer options
+
+Set these environment variables to change what the installer downloads:
+
+| Variable | Default | Effect |
+| --- | --- | --- |
+| `ARCA_VERSION` | `latest` | Install a specific release tag, such as `v0.1.0`. |
+| `ARCA_NODE_VERSION` | `26.13.1` | Install a different Node.js version. |
+| `ARCA_REPO` | `run-arca/arca` | Download releases from another GitHub repository. |
+
+Pass them to `sh`, not to `curl`:
+
+```bash
+curl -fsSL https://github.com/run-arca/arca/releases/latest/download/install.sh | sudo ARCA_VERSION=v0.1.0 sh
+```
+
+## Run setup
+
+```bash
+sudo arca setup
+```
+
+Setup asks four questions:
+
+<Steps>
+  <Step title="Domain">
+    The domain that points at this server, such as `arca.example.com`. Enter only the domain, without `https://`.
+  </Step>
+  <Step title="Claude credential">
+    Choose **API key** (recommended) or **subscription token**, then paste it. The input is hidden.
+  </Step>
+  <Step title="GitHub fine-grained token">
+    Setup prints the permissions the token needs. See [Requirements](/setup/requirements#accounts-and-credentials).
+  </Step>
+  <Step title="Parallel Sessions">
+    How many Runs may work at once. The default, 2, suits a machine with 2 CPUs.
+  </Step>
+</Steps>
+
+Setup then:
+
+1. Writes `/etc/caddy/Caddyfile` to serve your domain over HTTPS and forward requests to Arca. If you already had a Caddyfile, setup saves it as `/etc/caddy/Caddyfile.before-arca`.
+2. Saves the configuration to `/home/arca/arca-data/config.json`.
+3. Restarts Arca.
+4. Waits up to 90 seconds for `https://<your-domain>/healthz` to answer.
+
+When Arca answers, setup prints `running at https://<your-domain>`.
+
+<Warning>
+  If setup prints `saved, but https://<your-domain> doesn't answer yet`, your settings are saved, but HTTPS isn't working yet. Check that the domain points at this server and that ports 80 and 443 are open. Caddy keeps trying in the background.
+</Warning>
+
+## Change a setting later
+
+Run `sudo arca setup` again. Every question starts from the current value, and **Enter** keeps it. Your Repositories and Agents stay as they are.
+
+If you change the domain, update the callback URL and webhook URL in each Agent's Linear app. Setup reminds you.
+
+## Next steps
+
+<Columns cols={2}>
+  <Card title="Add Repositories" icon="code-branch" href="/setup/repositories">
+    Tell Arca which repositories Agents may work on.
+  </Card>
+  <Card title="Add Agents" icon="user-plus" href="/setup/agents">
+    Create an Agent and install it in Linear.
+  </Card>
+</Columns>

@@ -1,0 +1,201 @@
+---
+title: "Configuration"
+description: "Every field in Arca's config file."
+---
+
+Arca reads its configuration from `/home/arca/arca-data/config.json`. Set `ARCA_CONFIG` to use another path.
+
+The CLI writes this file for you. `arca setup`, `arca repo`, and `arca agent` cover most fields. Edit the file by hand only for settings the CLI doesn't ask about, such as `machineLimits` and `linear`.
+
+<Warning>
+  The file holds your Claude credential, GitHub token, and Linear secrets. Keep it readable only by the `arca` user. The CLI writes it with mode `600`.
+</Warning>
+
+The file is plain JSON, without comments or trailing commas. Arca reads it once at startup. After you edit it by hand, [restart Arca](/setup/operate#restart). If the file is invalid, Arca logs `Arca could not load its config at <path>` and exits.
+
+## Example
+
+```json config.json
+{
+  "port": 8080,
+  "baseUrl": "https://arca.example.com",
+  "dataDir": "/home/arca/arca-data",
+  "proxyPort": 8787,
+  "claude": {
+    "mode": "apiKey",
+    "value": "sk-ant-api03-..."
+  },
+  "githubToken": "github_pat_...",
+  "linear": {
+    "inReviewStatus": "In Review",
+    "inReviewStatusPerTeam": {}
+  },
+  "machineLimits": {
+    "memory": "2g",
+    "cpus": "1.5",
+    "pids": 2048
+  },
+  "parallelLimits": 2,
+  "repositories": [
+    {
+      "id": "web",
+      "label": "web",
+      "repo": "acme/web"
+    }
+  ],
+  "agents": [
+    {
+      "id": "arnold",
+      "name": "Arnold",
+      "role": "coder",
+      "model": "sonnet",
+      "instructions": "",
+      "repositories": ["web"],
+      "linear": {
+        "webhookSecret": "lin_wh_...",
+        "clientId": "...",
+        "clientSecret": "..."
+      }
+    }
+  ]
+}
+```
+
+## Server
+
+<ResponseField name="baseUrl" type="string" required>
+  The public address of your Arca, such as `https://arca.example.com`. Arca builds each Agent's callback and webhook URLs from it, and uses its hostname in Agents' commit email addresses. Set by `arca setup`.
+
+  If you change it, update every Agent's Linear app.
+</ResponseField>
+
+<ResponseField name="port" type="integer" default="8080">
+  The port Arca listens on, on `127.0.0.1` only. Caddy forwards HTTPS traffic to it.
+</ResponseField>
+
+<ResponseField name="proxyPort" type="integer" default="8787">
+  The port of the key proxy, on `127.0.0.1` only. It's the only host port Agent containers can reach. See [Security model](/reference/security#the-key-proxy).
+</ResponseField>
+
+<ResponseField name="dataDir" type="string" default="~/arca-data">
+  An absolute path to where Arca keeps its database, clones, Workspaces, and Session state. `arca setup` sets it to the folder that holds the config file.
+</ResponseField>
+
+## Credentials
+
+<ResponseField name="claude" type="object">
+  The Claude credential. Without it, Sessions can't run. Set by `arca setup`.
+
+  <Expandable title="properties">
+    <ResponseField name="mode" type="&quot;apiKey&quot; | &quot;oauthToken&quot;" required>
+      `apiKey` for an Anthropic API key. `oauthToken` for a subscription token from `claude setup-token`.
+    </ResponseField>
+    <ResponseField name="value" type="string" required>
+      The key or token. It starts with `sk-ant-`.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="githubToken" type="string">
+  A GitHub fine-grained token. Arca uses it to clone and fetch, and Agents use it to push and open pull requests. See [Requirements](/setup/requirements#accounts-and-credentials) for its permissions. Set by `arca setup`.
+</ResponseField>
+
+## Work limits
+
+<ResponseField name="parallelLimits" type="integer" default="2">
+  How many Runs may work at once. Extra Sessions wait in a queue. A Session waiting for an answer doesn't hold a slot. Set by `arca setup`, where it's called **Parallel Sessions**.
+</ResponseField>
+
+<ResponseField name="machineLimits" type="object">
+  Resource limits for each Workspace container.
+
+  <Expandable title="properties">
+    <ResponseField name="memory" type="string" default="2g">
+      Memory limit: a number with an optional `b`, `k`, `m`, or `g` suffix.
+    </ResponseField>
+    <ResponseField name="cpus" type="string" default="1.5">
+      CPU limit, such as `1.5`.
+    </ResponseField>
+    <ResponseField name="pids" type="integer" default="2048">
+      Maximum number of processes.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+## Linear
+
+<ResponseField name="linear" type="object">
+  <Expandable title="properties">
+    <ResponseField name="inReviewStatus" type="string" default="In Review">
+      The status Arca moves an issue to when its pull request is open. Matched against your team's statuses without regard to case. If no status has this name, or it's a completed status, Arca leaves the issue's status alone.
+    </ResponseField>
+    <ResponseField name="inReviewStatusPerTeam" type="object" default="{}">
+      Per-team overrides of `inReviewStatus`, keyed by team key. For example, `{ "ENG": "Code Review" }`.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+## Repositories
+
+<ResponseField name="repositories" type="array" default="[]">
+  The GitHub repositories Agents may work on. Managed by `arca repo add` and `arca repo remove`. Ids and labels must be unique.
+
+  <Expandable title="properties">
+    <ResponseField name="id" type="string" required>
+      Lowercase letters, digits, and hyphens, starting with a letter or digit. Agents refer to the Repository by it.
+    </ResponseField>
+    <ResponseField name="repo" type="string" required>
+      The GitHub repository, as `owner/name`.
+    </ResponseField>
+    <ResponseField name="label" type="string">
+      The Linear label, in the `repo` label group, that routes issues here. Defaults to `id`. Stored in lowercase.
+    </ResponseField>
+    <ResponseField name="envFile" type="string">
+      An absolute path to a file of environment variables passed to this Repository's containers.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+## Agents
+
+<ResponseField name="agents" type="array" default="[]">
+  The Agents. Managed by `arca agent add`. Ids must be unique.
+
+  <Expandable title="properties">
+    <ResponseField name="id" type="string" required>
+      Lowercase letters, digits, and hyphens. Used in the webhook URL, `/webhooks/linear/<id>`, and the commit email address.
+    </ResponseField>
+    <ResponseField name="name" type="string" required>
+      The display name. Commits are authored under this name.
+    </ResponseField>
+    <ResponseField name="role" type="&quot;coder&quot;" default="coder">
+      The Agent's Role. `coder` is the only Role in v0.1.0.
+    </ResponseField>
+    <ResponseField name="model" type="string" default="sonnet">
+      The Claude model: `sonnet`, `opus`, `haiku`, or a full model id.
+    </ResponseField>
+    <ResponseField name="instructions" type="string" default="">
+      Extra instructions added to the Agent's prompt, under "Instructions from your Owner".
+    </ResponseField>
+    <ResponseField name="repositories" type="string[]" default="[]">
+      Ids of the Repositories this Agent may work on. Each must exist in `repositories`.
+    </ResponseField>
+    <ResponseField name="linear" type="object" required>
+      The Agent's Linear OAuth application.
+
+      <Expandable title="properties">
+        <ResponseField name="clientId" type="string" required>
+          The app's client ID.
+        </ResponseField>
+        <ResponseField name="clientSecret" type="string" required>
+          The app's client secret.
+        </ResponseField>
+        <ResponseField name="webhookSecret" type="string" required>
+          The app's webhook signing secret. Arca uses it to verify webhooks.
+        </ResponseField>
+      </Expandable>
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+Linear access tokens aren't in this file. Arca stores them in its database, `arca.db`.

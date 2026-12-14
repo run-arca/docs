@@ -1,0 +1,88 @@
+---
+title: "Operate"
+description: "Check on Arca, read its logs, restart it, and upgrade it."
+---
+
+Arca runs as a systemd **user** service, `arca.service`, owned by the `arca` user. Run `systemctl` and `journalctl` as that user, with `--user`.
+
+## Read the logs
+
+```bash
+sudo -u arca journalctl --user -u arca -n 50
+```
+
+Add `-f` to follow new lines. At startup, Arca logs each Agent's webhook URL and the result of its startup checks.
+
+## Check its health
+
+```bash
+curl https://<your-domain>/healthz
+```
+
+Arca answers `ok`.
+
+## Startup checks
+
+Each time Arca starts, it checks that:
+
+- A Claude credential is configured.
+- Lingering is on for the `arca` user.
+- Podman works rootless, and the `arca-base` image exists. Arca builds the image if it's missing.
+
+Arca starts listening for webhooks before the checks run, because a check can take minutes. Events that arrive in the meantime wait. If a check fails, Arca logs:
+
+```text
+Startup checks failed. Webhooks are received, but Sessions cannot run until this is fixed:
+```
+
+followed by each problem. Arca keeps running, and answers new Sessions in Linear with `Arca can't run Sessions right now: <reason>`. Fix the problem, then restart Arca.
+
+## Restart
+
+`sudo arca setup` restarts Arca after saving. So do `arca repo add`, `arca repo remove`, and `arca agent add`.
+
+To restart without changing anything:
+
+```bash
+sudo -u arca XDG_RUNTIME_DIR=/run/user/$(id -u arca) systemctl --user restart arca
+```
+
+Stopping or restarting Arca doesn't lose work. Runs that were in progress resume when Arca starts again, and the Agent posts "Resumed after restart." in Linear.
+
+## Upgrade
+
+Run the installer again:
+
+```bash
+curl -fsSL https://github.com/run-arca/arca/releases/latest/download/install.sh | sudo sh
+```
+
+It installs the new release next to the old ones in `/opt/arca/releases/`, points `/opt/arca/current` at it, and restarts Arca. Your configuration and data stay as they are.
+
+### Rebuild the base image
+
+The `arca-base` image includes Claude Code. When a release upgrades the Claude Agent SDK, rebuild it:
+
+```bash
+sudo arca build-base
+```
+
+Run it with `sudo` so the image belongs to the `arca` user. An image built as any other user is invisible to Arca.
+
+## Files and folders
+
+| Path | What it holds |
+| --- | --- |
+| `/home/arca/arca-data/config.json` | Configuration, including secrets. Readable only by `arca`. |
+| `/home/arca/arca-data/arca.db` | SQLite database: Sessions, Runs, and Linear tokens. |
+| `/home/arca/arca-data/repos/<repository-id>/` | One clone per Repository, shared by its Workspaces. |
+| `/home/arca/arca-data/workspaces/<repository-id>-<issue>/` | One Git worktree per Workspace. |
+| `/home/arca/arca-data/state/<repository-id>-<issue>/` | Per-Session state, including Claude transcripts. It outlives the Workspace. |
+| `/opt/arca/current` | The running release. |
+| `/etc/caddy/Caddyfile` | HTTPS and reverse proxy, written by `arca setup`. |
+
+Arca removes a Workspace's worktree and container when its issue is completed or canceled. It keeps the branch and the `state/` folder. `arca repo remove` leaves the Repository's Workspaces on disk.
+
+## Uninstall
+
+Arca v0.1.0 has no uninstall command.

@@ -1,0 +1,78 @@
+---
+title: "Repository tooling"
+description: "The exact contract for the .arca folder: when each file runs, how, and with what."
+---
+
+For a guided introduction, see [Prepare a Repository](/setup/prepare-repository).
+
+## Files
+
+| File | Runs | Where | Time limit |
+| --- | --- | --- | --- |
+| `.arca/Containerfile` | Checked every Run. Built only when it or the base image changed. | On the server, with `podman build` | 30 minutes |
+| `.arca/setup.sh` | When the container doesn't have a successful setup yet | In the container, as root | 5 minutes |
+| `.arca/start.sh` | At the start of every Run, after any setup | In the container, as root | 2 minutes |
+| `.arca/teardown.sh` | Once, when the Workspace is removed | In the container, as root | 2 minutes |
+
+Every file is optional. Arca reads them from the issue's branch, so a change on a branch applies to that branch's Workspace.
+
+## The image
+
+- The base image is `localhost/arca-base:<claude-code-version>`. It's Ubuntu 24.04 with `git`, `gh`, `catatonit`, and `procps`, a user named `agent` (uid 1000), and Claude Code. It has no language runtimes.
+- Arca builds your Containerfile with `--build-arg ARCA_BASE=<base image>`. Start it with `ARG ARCA_BASE` and `FROM ${ARCA_BASE}`.
+- The build context is `.arca/` only.
+- The image is tagged by a hash of the base image and your Containerfile. If the tag exists, Arca skips the build.
+- If the image changes during an issue, Arca replaces the container. Anything installed or stored in the old container is lost, and `setup.sh` runs again.
+
+## Scripts
+
+Arca runs each script as `bash .arca/<script>`, wrapped in `timeout`:
+
+- As root inside the container, with `HOME=/root`.
+- From the root of the worktree.
+- With `ARCA_WORKSPACE` set to the Workspace name, plus the variables from the Repository's env file.
+- Without the GitHub token or any Claude credential.
+
+Afterwards Arca gives ownership of any files the script created back to the `agent` user.
+
+### Exit codes
+
+A non-zero exit means the script failed. Exit `124` or `137` means it timed out.
+
+| Script | On failure |
+| --- | --- |
+| `setup.sh` | The Agent posts "`.arca/setup.sh` failed. I'm continuing anyway." with the end of the output, and the Run continues. Setup runs again on the next Run. |
+| `start.sh` | The Agent posts the same kind of message, and the Run continues. |
+| `teardown.sh` | Arca logs it, and removes the Workspace anyway. |
+
+### When `setup.sh` runs again
+
+Arca marks setup as done only when `setup.sh` succeeds. It runs again:
+
+- On the next Run, if it failed or timed out.
+- When the container is replaced because the image changed.
+
+Write it so it's safe to run more than once.
+
+### Services in `start.sh`
+
+The container stops at the end of every Run, and its processes stop with it. Start services in `start.sh` each Run, detached:
+
+```bash
+setsid nohup my-service >/tmp/my-service.log 2>&1 </dev/null &
+```
+
+Then wait until the service is ready before the script exits.
+
+## The container
+
+| Setting | Value |
+| --- | --- |
+| Runtime | Rootless Podman, one container per Workspace, named `arca-ws-<workspace>` |
+| User | `agent`, mapped to the server's `arca` user |
+| Working directory | The Workspace's worktree |
+| Network | Internet access. The only host service it can reach is the key proxy. |
+| Limits | From [`machineLimits`](/reference/configuration#work-limits): 2 GB memory, 1.5 CPUs, 2048 processes by default |
+| Mounts | The worktree, the Repository's `.git` (with `hooks` and `config` read-only), and the Session state folder |
+
+The Workspace name is `<repository-id>-<issue identifier>` in lowercase, such as `web-eng-123`.

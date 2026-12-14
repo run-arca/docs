@@ -1,0 +1,88 @@
+---
+title: "How it works"
+description: "What happens between delegating an issue and getting a pull request."
+---
+
+## The pieces
+
+<Columns cols={2}>
+  <Card title="Agent" icon="user">
+    A named worker with one Role. In v0.1.0 the only Role is Coder. Each Agent is its own Linear app and user.
+  </Card>
+  <Card title="Repository" icon="code-branch">
+    A GitHub repository Agents may work on, tied to a Linear label.
+  </Card>
+  <Card title="Session" icon="comments">
+    One conversation between people and one Agent about one issue. It matches Linear's agent session.
+  </Card>
+  <Card title="Run" icon="play">
+    One stretch of work within a Session. It ends when the Agent finishes, asks a question, is stopped, or fails.
+  </Card>
+  <Card title="Workspace" icon="box">
+    The isolated place where work on one issue in one Repository happens: a Git worktree and the container it runs in.
+  </Card>
+</Columns>
+
+See the [Glossary](/reference/glossary) for exact definitions.
+
+## From delegation to pull request
+
+<Steps>
+  <Step title="Someone delegates an issue">
+    A person delegates an issue to the Agent, or @mentions it in a comment. Linear sends a webhook to your server. The Agent replies "On it. Getting set up." within seconds.
+  </Step>
+  <Step title="Arca picks the Repository">
+    Arca looks for an issue label from the `repo` label group that matches one of the Agent's Repositories. If there's no match, the Agent asks in the thread which Repository to use. See [Add Repositories](/setup/repositories#route-issues-with-labels).
+  </Step>
+  <Step title="The Session waits for a slot">
+    Only a limited number of Runs work at once, set by [`parallelLimits`](/reference/configuration#work-limits). Extra Sessions queue, and the Agent posts its position. Only one Session works on an issue at a time.
+  </Step>
+  <Step title="Arca opens the Workspace">
+    Arca clones the Repository if needed and checks out the issue's branch (Linear's branch name) in a worktree. It builds the container image from `.arca/Containerfile`, starts the container, and runs `.arca/setup.sh` and `.arca/start.sh`. It moves the issue to the team's first **started** status.
+  </Step>
+  <Step title="The Agent works">
+    Claude Code runs inside the container. It explores the code, makes the smallest change that solves the issue, and runs the Repository's tests and checks. Progress streams to the Linear thread as thoughts and actions.
+  </Step>
+  <Step title="It asks if it must">
+    If only a person can answer something, the Agent asks in the thread and the Run ends. Its slot frees up for other work. Your reply starts a new Run that picks up the same conversation.
+  </Step>
+  <Step title="It opens a pull request">
+    The Agent commits, pushes the branch, and opens a pull request with `gh`. It writes a description with a summary, the approach, the testing done, and a link to the issue, then marks the pull request ready for review.
+  </Step>
+  <Step title="It reports back">
+    The Agent posts a short summary: what changed, what it verified, anything that failed, and the pull request's URL. Arca links the pull request to the Session and moves the issue to the in-review status.
+  </Step>
+</Steps>
+
+<Note>
+  The Agent never merges pull requests and never moves an issue to a completed status. A person stays in charge of both.
+</Note>
+
+## After the pull request
+
+The Session stays open. Reply in the thread to ask for changes, and the Agent starts a new Run in the same Workspace and conversation.
+
+When the issue is completed or canceled, Arca stops any Run on it and removes the Workspace. The branch stays.
+
+## The Coder's instructions
+
+Arca runs Claude Code with its standard system prompt, plus Arca's own instructions. They tell the Agent to:
+
+- Explore before changing anything, and follow the Repository's conventions.
+- Make the smallest change that fully solves the issue.
+- Ask only what it can't find out itself, and state any small assumptions in its summary.
+- Check every acceptance criterion and run the relevant tests, lint, type, and build checks, and report failures honestly.
+- Update `CHANGELOG.md` under `## [Unreleased]` if the Repository has one.
+- Keep the pull request as a draft if your Organization's agent guidance in Linear says so.
+
+The prompt also includes the Repository, branch, and issue, your Organization's agent guidance from Linear, and the Agent's [instructions](/reference/configuration#agents).
+
+Claude Code loads the Repository's own `CLAUDE.md` and `.claude/` project settings, so your existing Claude Code setup applies.
+
+### Replace the Coder skills
+
+To replace the built-in skills text for every Coder Agent, write your own to `/home/arca/arca-data/skills/coder.md`.
+
+## What survives a restart
+
+Arca stores Sessions, Runs, and Linear tokens in SQLite. If Arca stops mid-Run, it resumes that Session when it starts again. The Agent posts "Resumed after restart." and checks the state of the worktree before continuing.

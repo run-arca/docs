@@ -1,0 +1,44 @@
+---
+title: "Glossary"
+description: "The terms Arca uses, and what they mean."
+---
+
+<ResponseField name="Arca">
+  The system as a whole: one install, connected to one Organization, hosting any number of Agents.
+</ResponseField>
+
+<ResponseField name="Organization">
+  The Linear workspace an Arca install is connected to. Everyone in it can work with Arca's Agents.
+</ResponseField>
+
+<ResponseField name="Owner">
+  The person who installs and configures Arca.
+</ResponseField>
+
+<ResponseField name="Agent">
+  A named worker with exactly one Role, such as Arnold the Coder. People in the Organization work with it directly in Linear. The Owner can customize it.
+</ResponseField>
+
+<ResponseField name="Role">
+  The kind of work an Agent does. v0.1.0 has one Role: Coder.
+</ResponseField>
+
+<ResponseField name="Session">
+  One conversation between people and one Agent about one issue. It matches Linear's agent session one to one.
+</ResponseField>
+
+<ResponseField name="Run">
+  One continuous stretch of an Agent working within a Session. It ends when the Agent finishes, asks a question, is stopped, or crashes. A Session has one or more Runs.
+</ResponseField>
+
+<ResponseField name="Repository">
+  A codebase Arca is configured to work on: a GitHub repository with a Linear label.
+</ResponseField>
+
+<ResponseField name="Workspace">
+  The isolated place where work on one issue in one Repository happens: its own copy of the code and the container it runs in. Every Session on that issue shares it.
+</ResponseField>
+
+<ResponseField name="Delegate">
+  Linear's term for handing an issue to an Agent while a person stays its assignee.
+</ResponseField>

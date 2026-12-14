@@ -1,47 +1,60 @@
 ---
 title: "Quickstart"
-description: "Begin with a guide on the fastest path to a successful outcome"
+description: "Install Arca, connect it to Linear, and get your first pull request."
 ---
 
-Describe how someone begins using your product. What is the first thing they need to do? Are there any prerequisites?
+This guide takes you from a fresh server to an Agent working on a Linear issue. Each step links to a page with more detail.
 
-A quickstart should take someone from zero to using your product. They'll get a quick win and a sense of what they can accomplish.
+## Before you start
 
-## Prerequisites
+You need:
 
-Before you begin, you must have:
+- A dedicated server running Ubuntu 24.04 LTS or newer, on x86_64 or arm64, with a public IP.
+- A domain whose DNS points at that server, with ports 80 and 443 open.
+- An Anthropic API key, or a subscription token from `claude setup-token`.
+- A GitHub fine-grained token for the repositories Agents will work on.
+- Admin access to your Linear workspace.
 
-- Requirement one (for example, Node.js 18+, a free account, an API key)
-- Requirement two (for example, a compatible device, a compatible browser, a compatible operating system)
-
-## Get started
+See [Requirements](/setup/requirements) for the details.
 
 <Steps>
-  <Step title="Install">
-    Describe how to install your product or sign up.
+  <Step title="Install Arca">
+    On the server, run:
 
-    ```bash inline
-    npm install your-package
+    ```bash
+    curl -fsSL https://github.com/run-arca/arca/releases/latest/download/install.sh | sudo sh
     ```
+
+    The installer sets up Node, Podman, Caddy, the `arca` user, and the `arca` command. See [Install](/setup/install).
   </Step>
-  <Step title="Configure">
-    Describe any setup or configuration needed before first use.
-
-    ```bash inline
-    your-cli init
+  <Step title="Run setup">
+    ```bash
+    sudo arca setup
     ```
+
+    Enter your domain, Claude credential, GitHub token, and how many Runs may work at once. Setup configures HTTPS and starts Arca. It finishes with `running at https://<your-domain>`.
   </Step>
-  <Step title="Run it">
-    Show the first thing a user does to see it working.
-
-    ```bash inline
-    your-cli start
+  <Step title="Add a Repository">
+    ```bash
+    sudo arca repo add
     ```
+
+    Enter the GitHub repository as `owner/name` and pick the Linear label that routes issues to it.
+
+    In Linear, create a label group named `repo` and add a label with that name inside it. See [Add Repositories](/setup/repositories#route-issues-with-labels).
+  </Step>
+  <Step title="Create an Agent">
+    ```bash
+    sudo arca agent add
+    ```
+
+    Name the Agent, pick a Claude model, then follow the printed steps to create its Linear app and install it. See [Add Agents](/setup/agents).
+  </Step>
+  <Step title="Delegate an issue">
+    In Linear, add the Repository's label to an issue (from the `repo` label group), then delegate the issue to your Agent. It replies "On it. Getting set up." and starts working.
   </Step>
 </Steps>
 
-<Check>
-  Give people a way to get help. This could be a link to a support page, a chat with a customer support agent, or a forum for your product.
-
-  Example: Need help? Reach out to us at [support@yourcompany.com](mailto:support@yourcompany.com).
-</Check>
+<Note>
+  Your Repository probably needs more than Git to build and test. Add a `.arca/` folder to it so the Agent has the right tools. See [Prepare a Repository](/setup/prepare-repository).
+</Note>

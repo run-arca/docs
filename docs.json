@@ -2,72 +2,85 @@
   "$schema": "https://mintlify.com/docs.json",
   "theme": "mint",
   "version": 2,
-  "name": "Mintlify Starter Kit",
+  "name": "Arca",
+  "description": "Self-hosted AI Agents that work your Linear issues and open pull requests, on infrastructure you control.",
   "colors": {
-    "primary": "#16A34A",
-    "light": "#07C983",
-    "dark": "#15803D"
+    "primary": "#B23A14",
+    "light": "#FF8A66",
+    "dark": "#FF6A3D"
   },
-  "favicon": "/favicon.svg",
-  "navigation": {
-    "pages": [
-      {
-        "group": "Getting Started",
-        "pages": [
-          "index",
-          "quickstart"
-        ]
-      }
-    ],
-    "global": {
-      "anchors": [
-        {
-          "anchor": "Documentation",
-          "href": "https://mintlify.com/docs",
-          "icon": "book-open-cover"
-        },
-        {
-          "anchor": "Blog",
-          "href": "https://mintlify.com/blog",
-          "icon": "newspaper"
-        }
-      ]
+  "background": {
+    "color": {
+      "light": "#F4F5F6",
+      "dark": "#111317"
     }
   },
+  "fonts": {
+    "heading": {
+      "family": "Funnel Display",
+      "source": "/fonts/FunnelDisplay-600.woff2",
+      "format": "woff2",
+      "weight": 600
+    },
+    "body": {
+      "family": "Funnel Sans",
+      "source": "/fonts/FunnelSans-400.woff2",
+      "format": "woff2",
+      "weight": 400
+    }
+  },
+  "favicon": "/favicon.svg",
   "logo": {
     "light": "/logo/light.svg",
     "dark": "/logo/dark.svg"
   },
+  "navigation": {
+    "groups": [
+      {
+        "group": "Get started",
+        "pages": ["index", "quickstart", "how-it-works"]
+      },
+      {
+        "group": "Set up",
+        "pages": [
+          "setup/requirements",
+          "setup/install",
+          "setup/repositories",
+          "setup/prepare-repository",
+          "setup/agents",
+          "setup/operate"
+        ]
+      },
+      {
+        "group": "Use",
+        "pages": ["use/working-with-agents"]
+      },
+      {
+        "group": "Reference",
+        "pages": [
+          "reference/cli",
+          "reference/configuration",
+          "reference/repository-tooling",
+          "reference/security",
+          "reference/glossary"
+        ]
+      }
+    ]
+  },
   "navbar": {
     "links": [
       {
-        "label": "Support",
-        "href": "mailto:support@mintlify.com"
+        "label": "GitHub",
+        "href": "https://github.com/run-arca/arca"
       }
-    ],
-    "primary": {
-      "type": "button",
-      "label": "Dashboard",
-      "href": "https://app.mintlify.com"
-    }
+    ]
   },
   "contextual": {
-    "options": [
-      "copy",
-      "view",
-      "chatgpt",
-      "claude",
-      "perplexity",
-      "mcp",
-      "cursor",
-      "vscode"
-    ]
+    "options": ["copy", "view", "chatgpt", "claude", "perplexity", "mcp", "cursor", "vscode"]
   },
   "footer": {
     "socials": {
-      "x": "https://x.com/mintlify",
-      "github": "https://github.com/mintlify",
-      "linkedin": "https://linkedin.com/company/mintlify"
+      "github": "https://github.com/run-arca/arca"
     }
   }
 }

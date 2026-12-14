@@ -1,0 +1,73 @@
+---
+title: "Working with Agents"
+description: "Delegate issues, answer questions, steer, and stop an Agent from Linear."
+---
+
+You work with Arca's Agents in Linear, like any teammate. This page is for everyone in your Organization, not just the Owner.
+
+## Give an Agent an issue
+
+Delegate the issue to the Agent, or @mention the Agent in a comment on the issue. You stay the issue's assignee.
+
+Before you do, add the issue's Repository label from the `repo` label group. Without it, the Agent asks which Repository to work on.
+
+<Note>
+  Write the issue the way you'd write it for a new teammate: what should change, why, and how you'll know it's done. The Agent treats a clear issue as approved intent and starts building without a separate planning step.
+</Note>
+
+The Agent replies "On it. Getting set up." If other work is running, it posts its position in the queue:
+
+- `Queued, position N. I'll start as soon as a slot frees up.`
+- `Another Session is working on this issue. I'll start when it finishes.`
+
+When work starts, Arca moves the issue to your team's first **started** status.
+
+## Follow along
+
+The Agent posts its progress in the issue's agent session:
+
+- **Thoughts**: what it's thinking, and its plan as a checklist.
+- **Actions**: each command it runs and file it reads or edits, with results. Command output and diffs are shortened.
+- **Questions**: things only you can answer.
+- **The final response**: a short summary and the pull request's URL.
+
+The first thought names the Claude model it's using.
+
+## Answer questions
+
+When the Agent needs something only a person knows, it asks in the thread and stops. If there's one clear choice, the options show as buttons. Otherwise, reply in your own words. For several questions, answer them all in one reply.
+
+Your answer starts a new Run that continues where the Agent left off.
+
+## Steer while it works
+
+Reply in the thread at any time. If the Agent is mid-Run, it replies "Got your message. I'll read it as soon as the current step finishes." and takes your message into account.
+
+## Ask for changes
+
+After the Agent posts its summary, the Session stays open. Reply with what you want changed, and the Agent picks the work back up in the same branch and conversation.
+
+## Stop an Agent
+
+Use Linear's stop button on the agent session. The Agent cancels the current Run and replies "Stopped, as you asked." Send a new message later to start it again.
+
+## When it's done
+
+When the Agent has opened a pull request, Arca:
+
+1. Adds a **Pull Request** link to the agent session.
+2. Moves the issue to your team's in-review status, **In Review** by default. The Owner can change the name per team.
+
+Review and merge the pull request as usual. The Agent never merges and never marks the issue done.
+
+When you complete or cancel the issue, Arca stops any work on it and cleans up its Workspace. A message on a closed issue gets: "This issue is closed, so I am no longer working on it."
+
+## When something goes wrong
+
+| Message | What it means |
+| --- | --- |
+| `I can only work on an issue. Delegate one to me to start.` | You mentioned the Agent outside an issue. |
+| `…isn't allowed to work on any Repository yet…` | The Owner hasn't given this Agent any Repositories. |
+| `I had to stop because the Run failed: <reason>` | The Run hit an error. Reply to try again. |
+| `` `.arca/setup.sh` failed. I'm continuing anyway. `` | The Repository's setup script failed. The Agent keeps going, but may lack tools. Tell the Owner. |
+| `Arca can't run Sessions right now: <reason>` | Arca's startup checks failed. Tell the Owner. |

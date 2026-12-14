@@ -1,0 +1,76 @@
+---
+title: "Add Repositories"
+description: "Tell Arca which GitHub repositories Agents may work on, and route issues to them."
+---
+
+A Repository is a GitHub repository Arca may work on. Each one has a Linear label that routes issues to it.
+
+## Add a Repository
+
+```bash
+sudo arca repo add
+```
+
+<Steps>
+  <Step title="GitHub repository">
+    Enter it as `owner/name`, such as `acme/web`.
+  </Step>
+  <Step title="Linear label">
+    The label that routes issues to this Repository. It defaults to the repository name, in lowercase.
+  </Step>
+  <Step title="Env file (optional)">
+    An absolute path on the server to a file of environment variables for this Repository's containers, such as `/home/arca/env/web.env`. Leave it empty for none.
+  </Step>
+  <Step title="Agents">
+    If you already have Agents, pick which ones may work on this Repository. All are selected by default.
+  </Step>
+</Steps>
+
+Arca saves the Repository and restarts.
+
+<Warning>
+  Give your GitHub fine-grained token access to the new repository too. Arca uses it to clone, push, and open pull requests.
+</Warning>
+
+## Route issues with labels
+
+Arca routes an issue to a Repository using a Linear label from a label group named `repo`. Set it up once in Linear:
+
+1. In Linear, create a label group named `repo`.
+2. Inside it, add one label per Repository, named exactly like the Repository's label in Arca.
+
+When an Agent gets an issue:
+
+- If the issue has a `repo` label matching one of the Agent's Repositories, the Agent works there.
+- If it has no `repo` label, or the label isn't one of the Agent's Repositories, the Agent asks in the thread which Repository to use, with the options as buttons.
+
+Label names match without regard to case.
+
+## List Repositories
+
+```bash
+sudo arca repo list
+```
+
+```text
+acme/web  web · label web · Arnold
+```
+
+## Remove a Repository
+
+```bash
+sudo arca repo remove web
+```
+
+Pass the Repository's id, or leave it out to choose from a list. Arca removes the Repository and takes it away from every Agent. Its Workspaces stay on disk.
+
+## Next steps
+
+<Columns cols={2}>
+  <Card title="Prepare a Repository" icon="wrench" href="/setup/prepare-repository">
+    Give Agents the tools your code needs to build and test.
+  </Card>
+  <Card title="Add Agents" icon="user-plus" href="/setup/agents">
+    Create an Agent and install it in Linear.
+  </Card>
+</Columns>

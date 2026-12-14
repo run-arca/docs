@@ -18,8 +18,15 @@
 
 ## Terminology
 
-{/* Add product-specific terms and preferred usage */}
-{/* Example: Use "workspace" not "project", "member" not "user" */}
+Use the terms from `reference/glossary.mdx` (mirrors `GLOSSARY.md` in the Arca source repo), capitalized as there:
+
+- **Arca** (not "the bot", "the app", "the platform")
+- **Owner** (not "admin", "operator"): the person who installs and configures Arca
+- **Organization** (not "Linear workspace"): the connected Linear workspace
+- **Agent** (not "bot", "assistant"), **Role** (not "persona", "mode")
+- **Session**, **Run** (not "job", "task", "turn")
+- **Repository** (not "repo", "project"), **Workspace** (not "worktree", "sandbox", "container")
+- **Delegate** an issue to an Agent (not "assign")
 
 ## Style preferences
 
@@ -33,5 +40,6 @@
 
 ## Content boundaries
 
-{/* Define what should and shouldn't be documented */}
-{/* Example: Don't document internal admin features */}
+- Source of truth is the Arca source repo (`run-arca/arca`, checked out locally as `../arnold`). When its code and `docs/v0-spec.md` disagree, document the code.
+- Document only what the released version does. Don't document spec items that aren't built (for example `arca update`, the web UI, the Session page link).
+- Don't document `legacy/` or `prototypes/` in the source repo.

@@ -1,0 +1,81 @@
+---
+title: "Security model"
+description: "What Arca protects, what it doesn't, and where each secret lives."
+---
+
+Agents run Claude Code with permission prompts turned off. That's only safe inside a hard boundary. In Arca, that boundary is a rootless Podman container per Workspace, plus a key proxy that keeps the Claude credential out of it.
+
+## Self-hosted only
+
+Arca runs entirely on your server. It has no hosted proxy, tunnel, or relay, so no third party sees your Linear events or holds your credentials. Linear sends webhooks straight to your domain, where Caddy terminates HTTPS. That's why Arca needs a server with a public IP and a domain.
+
+## Use a dedicated server
+
+<Warning>
+  Treat the Arca server as a place where untrusted code runs. Agents run your Repository's code, and whatever an issue or a dependency asks them to run. Don't keep production secrets or other services on it.
+</Warning>
+
+## The container boundary
+
+Each Workspace runs in its own rootless Podman container:
+
+- The container's user maps to the server's unprivileged `arca` user. Root inside the container isn't root on the server.
+- `no-new-privileges` is set.
+- Memory, CPU, and process limits apply. See [`machineLimits`](/reference/configuration#work-limits).
+- Only the worktree, the Repository's Git data, and the Session's state folder are mounted. Git `hooks` and `config` are read-only, so an Agent can't plant code that runs on the server.
+- Arca's own Git commands on the server run with hooks turned off.
+
+The Agent can change `.arca/` scripts, which run as root inside the container. The boundary is the container itself, not root versus `agent`.
+
+## The key proxy
+
+The real Claude credential never enters a container.
+
+1. For each Run, Arca makes a stand-in token and gives it to Claude Code, along with the address of the key proxy, `127.0.0.1:8787`.
+2. The proxy accepts only stand-in tokens for Runs in progress. It swaps in the real credential and forwards the request to `api.anthropic.com`, the only upstream it talks to.
+3. When the Run ends, the token stops working and in-flight requests are cancelled. Tokens live only in memory, so a restart cancels them all.
+
+The key proxy is the only service on the server that containers can reach.
+
+## Where secrets live
+
+| Secret | Stored in | Inside the container? |
+| --- | --- | --- |
+| Claude API key or token | `config.json` | No. The container gets a stand-in token for the Run. |
+| GitHub token | `config.json` | **Yes**, as `GH_TOKEN` for the Claude process, so the Agent can push and open pull requests. |
+| Linear client secret and webhook secret | `config.json` | No |
+| Linear access and refresh tokens | `arca.db` | No |
+| Repository env file | Wherever you put it | **Yes**, as environment variables |
+
+`config.json` is written with mode `600`, and Arca's data folder with mode `700`.
+
+## What an Agent can and can't do
+
+<Columns cols={2}>
+  <Card title="Can" icon="circle-exclamation">
+    - Run any code inside its container
+    - Reach the internet
+    - Read the GitHub token and env file values
+    - Push to any repository the GitHub token can write to
+    - Use Claude through the proxy while its Run is active
+    - Read transcripts of other Sessions on the same issue
+  </Card>
+  <Card title="Can't" icon="shield">
+    - Read the real Claude credential
+    - Use its stand-in token after the Run ends
+    - Read the config file, the database, or Linear tokens
+    - Reach other services on the server
+    - Plant Git hooks that run on the server
+  </Card>
+</Columns>
+
+To limit the damage from a misbehaving Agent:
+
+- Scope the GitHub token to only the repositories Arca works on, with the minimum permissions. See [Requirements](/setup/requirements#accounts-and-credentials).
+- Protect your default branch on GitHub. Agents push to issue branches and open pull requests. They never merge, but the token could.
+- Keep env files to test values only.
+- Set a spending limit in the Anthropic Console. Arca has no spending cap of its own.
+
+## Webhooks
+
+Each Agent has its own webhook URL and signing secret. Arca verifies every webhook's signature with the Linear SDK, and rejects requests with a bad signature or more than a minute old. Arca's server listens on `127.0.0.1` only, behind Caddy.

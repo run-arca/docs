@@ -1,0 +1,64 @@
+---
+title: "Requirements"
+description: "What you need before you install Arca."
+---
+
+## Server
+
+| Requirement | Details |
+| --- | --- |
+| Operating system | Ubuntu 24.04 LTS or newer. The installer refuses other distributions, non-LTS releases, and older versions, because they lack the Podman networking Arca needs. |
+| Architecture | x86_64 or arm64. |
+| Network | A public IP address. Laptops and home networks aren't supported. |
+| Ports | 80 and 443 open to the internet. Caddy uses them to get an HTTPS certificate and receive Linear webhooks. |
+| Access | Root, through `sudo`. |
+
+Use a server that runs only Arca. Agents run your Repository's code with full permissions inside their containers, and they hold a GitHub token. Don't keep production secrets on the same machine.
+
+<Info>
+  Each running Session gets its own container. By default each container may use 2 GB of memory and 1.5 CPUs, and setup suggests 2 parallel Runs for a 2-CPU machine. Size the server for the number of Runs you want at once. See [Work limits](/reference/configuration#work-limits).
+</Info>
+
+## Domain
+
+You need a domain, such as `arca.example.com`, with a DNS record that points at the server. Set it up before you run `arca setup`, because setup gets the HTTPS certificate right away.
+
+Arca has no relay or tunnel. Linear sends webhooks straight to this domain.
+
+## Accounts and credentials
+
+<AccordionGroup>
+  <Accordion title="Claude credential">
+    You need one of these:
+
+    - **An Anthropic API key** (recommended). Anthropic recommends API keys for tools built on its Agent SDK, which Arca is.
+    - **A subscription token.** Run `claude setup-token` on a machine where you're signed in to Claude Code, and copy the token it prints.
+
+    Both start with `sk-ant-`.
+  </Accordion>
+  <Accordion title="GitHub fine-grained token">
+    Create a [fine-grained personal access token](https://github.com/settings/personal-access-tokens/new) with:
+
+    | Setting | Value |
+    | --- | --- |
+    | Repository access | Only the repositories Agents will work on |
+    | Contents | Read and write |
+    | Pull requests | Read and write |
+    | Metadata | Read |
+    | Workflows | Read and write, only if Agents may edit `.github/workflows` |
+
+    Keep the scope narrow. The token is available inside Agent containers, so treat it as exposed to the code the Agent runs.
+  </Accordion>
+  <Accordion title="Linear">
+    You need to be a Linear workspace admin to create OAuth applications and install them. Each Agent gets its own OAuth application.
+  </Accordion>
+</AccordionGroup>
+
+## What the installer handles
+
+You don't need to install these yourself. The installer adds them:
+
+- Node.js 26
+- Podman (rootless), with `uidmap`, `slirp4netns`, `passt`, and `catatonit`
+- Caddy
+- Git and the GitHub CLI (`gh`)
